@@ -1,0 +1,422 @@
+﻿@* Components/Pages/Users.razor *@
+@page "/users"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Admin")]
+@inject IUserService UserService
+
+<PageTitle>Users — Library Management</PageTitle>
+
+<style>
+    .lms-btn-primary {
+        background: linear-gradient(135deg, #831C91, #D552A3);
+        color: #fff;
+        border: none;
+        cursor: pointer;
+        transition: opacity .18s, transform .12s;
+    }
+
+        .lms-btn-primary:hover {
+            opacity: .88;
+            transform: translateY(-1px);
+        }
+
+        .lms-btn-primary:active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+    .lms-btn-edit {
+        border: 1px solid #831C91;
+        color: #D552A3;
+        background: transparent;
+        cursor: pointer;
+        transition: background .15s, color .15s, transform .12s;
+    }
+
+        .lms-btn-edit:hover {
+            background: rgba(131,28,145,.15);
+            color: #FF70BF;
+            transform: translateY(-1px);
+        }
+
+    .lms-btn-danger {
+        border: 1px solid #D552A3;
+        color: #D552A3;
+        background: transparent;
+        cursor: pointer;
+        transition: background .15s, transform .12s;
+    }
+
+        .lms-btn-danger:hover {
+            background: rgba(213,82,163,.12);
+            transform: translateY(-1px);
+        }
+
+    .lms-row {
+        transition: background .15s;
+    }
+
+        .lms-row:hover {
+            background: rgba(255,112,191,.04) !important;
+        }
+
+    .lms-input {
+        background: #0D0629;
+        border: 1px solid #462C7D;
+        color: #e5d6f7;
+        outline: none;
+        transition: border-color .15s, box-shadow .15s;
+    }
+
+        .lms-input:focus {
+            border-color: #D552A3;
+            box-shadow: 0 0 0 3px rgba(213,82,163,.18);
+        }
+
+    .lms-select {
+        background: #0D0629;
+        border: 1px solid #462C7D;
+        color: #e5d6f7;
+        outline: none;
+        transition: border-color .15s;
+    }
+
+        .lms-select:focus {
+            border-color: #D552A3;
+        }
+
+    .lms-card {
+        background: #0D0629;
+        border: 1px solid #2A1558;
+    }
+
+    .lms-modal-overlay {
+        background: rgba(4,2,18,.82);
+        backdrop-filter: blur(2px);
+    }
+
+    .lms-modal-card {
+        background: #0D0629;
+        border: 1px solid #2A1558;
+        border-radius: 12px;
+    }
+
+    .lms-modal-header {
+        border-bottom: 1px solid #2A1558;
+    }
+
+    .lms-thead {
+        background: #0A0222;
+    }
+
+    .lms-th {
+        color: #D552A3;
+        letter-spacing: .05em;
+    }
+
+    .lms-search-icon {
+        color: #D552A3;
+    }
+
+    .lms-count {
+        color: #5a4a7a;
+    }
+
+    .lms-page-subtitle {
+        color: #8b7aac;
+    }
+
+    .lms-row-num {
+        color: #5a4a7a;
+    }
+
+    .lms-cell-muted {
+        color: #8b7aac;
+    }
+
+    .lms-cell-white {
+        color: #f3ecff;
+    }
+
+    .lms-avatar {
+        background: linear-gradient(135deg, #462C7D, #831C91);
+        color: #f3ecff;
+        font-weight: 700;
+    }
+
+    .lms-avatar-lg {
+        background: linear-gradient(135deg, #462C7D, #831C91);
+        color: #f3ecff;
+        font-weight: 700;
+    }
+
+    .lms-badge-admin {
+        background: rgba(131,28,145,.18);
+        color: #D552A3;
+        border: 1px solid rgba(213,82,163,.25);
+    }
+
+    .lms-badge-member {
+        background: rgba(255,112,191,.10);
+        color: #FF70BF;
+        border: 1px solid rgba(255,112,191,.22);
+    }
+
+    .lms-badge-adminonly {
+        background: rgba(213,82,163,.12);
+        color: #FF70BF;
+        border: 1px solid rgba(213,82,163,.25);
+    }
+
+    .lms-info-box {
+        background: #0A0222;
+        border: 1px solid #2A1558;
+        border-radius: 8px;
+    }
+
+    .lms-spinner {
+        border-color: #D552A3;
+    }
+</style>
+
+<!-- Toolbar -->
+<div class="flex items-center justify-between mb-5">
+    <div class="flex items-center gap-3">
+        <p class="text-2xl lms-page-subtitle">System user management</p>
+        <span class="lms-badge-adminonly px-2 py-0.5 rounded-full text-xs font-semibold">
+            Admin
+        </span>
+    </div>
+</div>
+
+<!-- Search -->
+<div class="relative mb-5" style="max-width:300px;">
+    <span class="absolute inset-y-0 left-3 flex items-center pointer-events-none lms-search-icon">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0" />
+        </svg>
+    </span>
+    <input type="text" value="@_search"
+           @oninput="e => { _search = e.Value?.ToString() ?? string.Empty; Filter(); }"
+           placeholder="Search users..."
+           class="lms-input w-full text-sm rounded-md"
+           style="padding:8px 12px 8px 32px;" />
+</div>
+
+<!-- Table -->
+<div class="lms-card rounded-lg overflow-hidden">
+    @if (_loading)
+    {
+        <div class="flex justify-center py-16">
+            <div class="animate-spin rounded-full h-8 w-8 border-b-2 lms-spinner"></div>
+        </div>
+    }
+    else
+    {
+        <table class="w-full text-xs">
+            <thead>
+                <tr class="lms-thead">
+                    <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">#</th>
+                    <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Name</th>
+                    <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Email</th>
+                    <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Role</th>
+                    <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Registered</th>
+                    <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!_filtered.Any())
+                {
+                    <tr>
+                        <td colspan="6" class="px-5 py-10 text-center lms-cell-muted">
+                            No users found.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    int i = 1;
+                    @foreach (var u in _filtered)
+                    {
+                        <tr class="lms-row border-t" style="border-color:#2A1558;">
+                            <td class="px-4 py-3 lms-row-num">@(i++)</td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="lms-avatar w-7 h-7 rounded-full flex items-center justify-center text-xs flex-shrink-0">
+                                        @u.FirstName.Substring(0, 1).ToUpper()
+                                    </div>
+                                    <span class="lms-cell-white font-medium">@u.FirstName</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 lms-cell-muted">@u.Username</td>
+                            <td class="px-4 py-3">
+                                <span class="px-2 py-0.5 rounded-full font-semibold text-xs
+                                                  @(u.Role == Roles.Admin ? "lms-badge-admin" : "lms-badge-member")">
+                                    @(u.Role == Roles.Admin ? "Admin" : "Member")
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 lms-row-num">
+                                @u.CreatedAt.ToString("MMM dd, yyyy")
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex gap-2">
+                                    <button @onclick="() => OpenEditRole(u)"
+                                            class="lms-btn-edit px-2 py-1 rounded text-xs font-semibold">
+                                        Edit Role
+                                    </button>
+                                    <button @onclick="() => AskDelete(u.Id, u.FirstName)"
+                                            class="lms-btn-danger px-2 py-1 rounded text-xs font-semibold">
+                                        Delete
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+        <div class="px-4 py-2 border-t text-xs lms-count" style="border-color:#2A1558;">
+            @_filtered.Count of @_all.Count users
+        </div>
+    }
+</div>
+
+<!-- Edit Role Modal -->
+@if (_showModal && _editingUser is not null)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 lms-modal-overlay">
+        <div class="lms-modal-card w-full shadow-2xl" style="max-width:380px;">
+            <div class="lms-modal-header flex items-center justify-between px-5 py-4">
+                <h3 class="lms-cell-white font-semibold text-sm">Edit User Role</h3>
+                <button @onclick="CloseModal"
+                        style="color:#8b7aac;background:none;border:none;cursor:pointer;font-size:16px;transition:color .15s;"
+                        onmouseover="this.style.color='#FF70BF'" onmouseout="this.style.color='#8b7aac'">
+                    ✕
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                @if (!string.IsNullOrEmpty(_err))
+                {
+                    <div class="p-3 rounded-md text-xs"
+                         style="background:rgba(213,82,163,.1);border:1px solid rgba(213,82,163,.3);color:#FF70BF;">
+                        @_err
+                    </div>
+                }
+
+                <div class="lms-info-box flex items-center gap-3 p-3">
+                    <div class="lms-avatar-lg w-9 h-9 rounded-full flex items-center justify-center text-sm flex-shrink-0">
+                        @_editingUser.FirstName.Substring(0, 1).ToUpper()
+                    </div>
+                    <div>
+                        <p class="lms-cell-white font-semibold text-xs">@_editingUser.FirstName</p>
+                        <p class="text-xs lms-row-num">@_editingUser.Username</p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium mb-1 lms-cell-muted">Role</label>
+                    <select @onchange="OnRoleChanged"
+                            class="lms-select w-full text-sm rounded-md px-3 py-2">
+                        <option value="@Roles.User"
+                                selected="@(_selectedRole == Roles.User)">
+                            Member (User)
+                        </option>
+                        <option value="@Roles.Admin"
+                                selected="@(_selectedRole == Roles.Admin)">
+                            Administrator
+                        </option>
+                    </select>
+                </div>
+
+                <div class="flex gap-3 pt-1">
+                    <button @onclick="CloseModal"
+                            class="flex-1 py-2 rounded-md text-xs lms-cell-muted"
+                            style="border:1px solid #2A1558;background:transparent;cursor:pointer;transition:border-color .15s;"
+                            onmouseover="this.style.borderColor='#462C7D'" onmouseout="this.style.borderColor='#2A1558'">
+                        Cancel
+                    </button>
+                    <button @onclick="SaveRole" disabled="@_saving"
+                            class="lms-btn-primary flex-1 py-2 rounded-md text-xs font-bold disabled:opacity-50">
+                        @(_saving ? "Saving..." : "Update Role")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal IsVisible="_showDelete"
+              Title="Delete User"
+              Message="@($"Permanently delete user \"{_deleteName}\"? This cannot be undone.")"
+              OnConfirm="ConfirmDelete"
+              OnCancel="@(() => _showDelete = false)" />
+
+@code {
+    private List<User> _all = new(), _filtered = new();
+    private bool _loading = true, _showModal = false,
+                  _saving = false, _showDelete = false;
+    private int _deleteId;
+    private string _deleteName = "", _search = "", _err = "";
+    private User? _editingUser;
+    private Roles _selectedRole = Roles.User;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        try { _all = await UserService.GetAllUsersAsync(); Filter(); }
+        finally { _loading = false; }
+    }
+
+    private void Filter() =>
+        _filtered = _all.Where(u =>
+            string.IsNullOrEmpty(_search) ||
+            u.FirstName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+            u.Username.Contains(_search, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    private void OpenEditRole(User u)
+    {
+        _editingUser = u;
+        _selectedRole = u.Role;
+        _err = "";
+        _showModal = true;
+    }
+
+    private void OnRoleChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<Roles>(e.Value?.ToString(), out var parsed))
+            _selectedRole = parsed;
+    }
+
+    private void CloseModal() { _showModal = false; _editingUser = null; _err = ""; }
+
+    private async Task SaveRole()
+    {
+        if (_editingUser is null) return;
+        _saving = true;
+        try
+        {
+            _editingUser.Role = _selectedRole;
+            await UserService.UpdateUserAsync(_editingUser);
+            CloseModal();
+            await Load();
+        }
+        catch (Exception ex) { _err = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void AskDelete(int id, string name)
+    {
+        _deleteId = id; _deleteName = name; _showDelete = true;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        try { await UserService.DeleteUserAsync(_deleteId); await Load(); }
+        catch { }
+        finally { _showDelete = false; }
+    }
+}

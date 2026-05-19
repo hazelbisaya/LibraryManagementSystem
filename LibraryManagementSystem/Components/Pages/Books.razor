@@ -1,0 +1,732 @@
+﻿@* Components/Pages/Books.razor *@
+@page "/books"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject IBookService BookService
+@inject IAuthorService AuthorService
+
+<PageTitle>Books — Library Management</PageTitle>
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500&display=swap');
+
+    .page-root {
+        font-family: 'DM Sans', sans-serif;
+    }
+
+    /* ── Toolbar ── */
+    .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1.25rem;
+    }
+
+    .toolbar-subtitle {
+         font-size: 1.50rem;
+        color: #8b7aac;
+        letter-spacing: 0.02em;
+    }
+
+    .btn-add {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 9px;
+        border: none;
+        cursor: pointer;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: linear-gradient(135deg, #831C91, #D552A3, #FF70BF);
+        color: #fff;
+        box-shadow: 0 4px 14px rgba(213,82,163,0.35);
+        transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+    }
+
+        .btn-add:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 7px 20px rgba(213,82,163,0.45);
+        }
+
+        .btn-add:active {
+            transform: translateY(0);
+        }
+
+    /* ── Search ── */
+    .search-wrap {
+        position: relative;
+        max-width: 340px;
+        margin-bottom: 1.25rem;
+    }
+
+    .search-icon {
+        position: absolute;
+        top: 50%;
+        left: 11px;
+        transform: translateY(-50%);
+        color: #831C91;
+        pointer-events: none;
+        display: flex;
+    }
+
+    .search-input {
+        width: 100%;
+        box-sizing: border-box;
+        background: rgba(70,44,125,0.12);
+        border: 1px solid rgba(70,44,125,0.45);
+        border-radius: 9px;
+        padding: 8px 12px 8px 32px;
+        font-size: 0.8rem;
+        font-family: 'DM Sans', sans-serif;
+        color: #fff;
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+        .search-input::placeholder {
+            color: rgba(255,255,255,0.22);
+        }
+
+        .search-input:focus {
+            border-color: #D552A3;
+            box-shadow: 0 0 0 3px rgba(213,82,163,0.15);
+        }
+
+    /* ── Table Card ── */
+    .table-card {
+        border-radius: 14px;
+        border: 1px solid rgba(70,44,125,0.4);
+        overflow: hidden;
+        background: rgba(255,255,255,0.02);
+        box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    .table-scroll {
+        overflow-x: auto;
+    }
+
+    .table-card table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.78rem;
+    }
+
+    .table-card thead tr {
+        background: rgba(70,44,125,0.25);
+    }
+
+    .table-card th {
+        text-align: left;
+        padding: 12px 16px;
+        font-size: 0.65rem;
+        font-weight: 600;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: #D552A3;
+        white-space: nowrap;
+    }
+
+    .table-card tbody tr {
+        border-top: 1px solid rgba(70,44,125,0.2);
+        transition: background 0.15s;
+    }
+
+        .table-card tbody tr:hover {
+            background: rgba(213,82,163,0.04);
+        }
+
+    .table-card td {
+        padding: 11px 16px;
+        vertical-align: middle;
+    }
+
+    .td-index {
+        color: rgba(255,255,255,0.2);
+    }
+
+    .td-name {
+        color: #fff;
+        font-weight: 500;
+    }
+
+    .td-muted {
+        color: rgba(255,255,255,0.4);
+    }
+
+    .td-dim {
+        color: rgba(255,255,255,0.25);
+    }
+
+    .copies-ok {
+        color: #a78bfa;
+        font-weight: 600;
+    }
+
+    .copies-out {
+        color: #f87171;
+        font-weight: 600;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 0.68rem;
+        font-weight: 600;
+    }
+
+    .badge-active {
+        background: rgba(213,82,163,0.15);
+        color: #FF70BF;
+        border: 1px solid rgba(213,82,163,0.3);
+    }
+
+    .badge-inactive {
+        background: rgba(239,68,68,0.1);
+        color: #f87171;
+        border: 1px solid rgba(239,68,68,0.25);
+    }
+
+    .btn-edit {
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid rgba(213,82,163,0.5);
+        color: #D552A3;
+        background: transparent;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 0.7rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s, border-color 0.15s;
+    }
+
+        .btn-edit:hover {
+            background: rgba(213,82,163,0.1);
+            border-color: #D552A3;
+        }
+
+    .btn-delete {
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid rgba(239,68,68,0.4);
+        color: #f87171;
+        background: transparent;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 0.7rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+
+        .btn-delete:hover {
+            background: rgba(239,68,68,0.08);
+        }
+
+    .table-footer {
+        padding: 8px 16px;
+        border-top: 1px solid rgba(70,44,125,0.2);
+        font-size: 0.72rem;
+        color: rgba(255,255,255,0.25);
+    }
+
+    .empty-row td {
+        padding: 40px;
+        text-align: center;
+        color: rgba(255,255,255,0.2);
+    }
+
+    /* ── Spinner ── */
+    .spinner-wrap {
+        display: flex;
+        justify-content: center;
+        padding: 64px 0;
+    }
+
+    .spinner {
+        width: 30px;
+        height: 30px;
+        border: 2px solid rgba(213,82,163,0.2);
+        border-top-color: #D552A3;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* ── Modal ── */
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: rgba(0,0,0,0.75);
+        backdrop-filter: blur(4px);
+    }
+
+    .modal-box {
+        width: 100%;
+        max-width: 540px;
+        max-height: 90vh;
+        overflow-y: auto;
+        background: #0E0616;
+        border: 1px solid rgba(213,82,163,0.2);
+        border-radius: 16px;
+        box-shadow: 0 25px 60px rgba(0,0,0,0.7);
+        animation: modalIn 0.25s cubic-bezier(0.22,1,0.36,1) both;
+    }
+
+    @@keyframes modalIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px) scale(0.97);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .modal-box::before {
+        content: '';
+        display: block;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, #831C91, #FF70BF, #D552A3, transparent);
+        border-radius: 999px 999px 0 0;
+    }
+
+    .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        border-bottom: 1px solid rgba(70,44,125,0.3);
+    }
+
+    .modal-title {
+        font-family: 'DM Sans', sans-serif;
+        font-weight: 600;
+        font-size: 0.9rem;
+        background: linear-gradient(135deg, #FF70BF, #D552A3);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .modal-close {
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: rgba(255,255,255,0.35);
+        font-size: 18px;
+        line-height: 1;
+        transition: color 0.15s;
+        padding: 0;
+    }
+
+        .modal-close:hover {
+            color: #fff;
+        }
+
+    .modal-body {
+        padding: 20px;
+    }
+
+    .form-error {
+        margin-bottom: 14px;
+        padding: 10px 14px;
+        border-radius: 9px;
+        font-size: 0.78rem;
+        background: rgba(239,68,68,0.08);
+        border: 1px solid rgba(239,68,68,0.25);
+        color: #fb7185;
+    }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+    }
+
+    .col-span-2 {
+        grid-column: span 2;
+    }
+
+    .form-label {
+        display: block;
+        font-size: 0.68rem;
+        font-weight: 500;
+        color: rgba(255,112,191,0.65);
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        margin-bottom: 5px;
+    }
+
+    .form-input,
+    .form-select,
+    .form-textarea {
+        width: 100%;
+        box-sizing: border-box;
+        background: rgba(70,44,125,0.15);
+        border: 1px solid rgba(70,44,125,0.5);
+        border-radius: 8px;
+        padding: 9px 11px;
+        font-size: 0.82rem;
+        font-family: 'DM Sans', sans-serif;
+        color: #fff;
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+        appearance: none;
+        -webkit-appearance: none;
+    }
+
+    .form-textarea {
+        resize: none;
+    }
+
+        .form-input::placeholder,
+        .form-textarea::placeholder {
+            color: rgba(255,255,255,0.2);
+        }
+
+        .form-input:focus,
+        .form-select:focus,
+        .form-textarea:focus {
+            border-color: #D552A3;
+            box-shadow: 0 0 0 3px rgba(213,82,163,0.12);
+        }
+
+    .form-select option {
+        background: #1a0b2e;
+        color: #fff;
+    }
+
+    .checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .checkbox-label {
+        font-size: 0.78rem;
+        color: rgba(255,255,255,0.4);
+    }
+
+    .modal-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 18px;
+    }
+
+    .btn-cancel {
+        flex: 1;
+        padding: 10px;
+        border-radius: 9px;
+        border: 1px solid rgba(70,44,125,0.5);
+        color: rgba(255,255,255,0.4);
+        background: transparent;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 0.8rem;
+        cursor: pointer;
+        transition: border-color 0.15s, color 0.15s;
+    }
+
+        .btn-cancel:hover {
+            border-color: rgba(213,82,163,0.4);
+            color: rgba(255,255,255,0.7);
+        }
+
+    .btn-submit {
+        flex: 1;
+        padding: 10px;
+        border-radius: 9px;
+        border: none;
+        background: linear-gradient(135deg, #462C7D, #831C91, #D552A3);
+        color: #fff;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(131,28,145,0.35);
+        transition: opacity 0.2s, transform 0.15s;
+    }
+
+        .btn-submit:hover:not(:disabled) {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        .btn-submit:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+    .validation-msg {
+        font-size: 0.7rem;
+        color: #fb7185;
+        margin-top: 3px;
+    }
+</style>
+
+<div class="page-root">
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <p class="toolbar-subtitle">Browse and manage the book collection</p>
+        <AuthorizeView Roles="Admin" Context="a">
+            <Authorized>
+                <button @onclick="OpenAdd" class="btn-add">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Add Book
+                </button>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+
+    <!-- Search -->
+    <div class="search-wrap">
+        <span class="search-icon">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0" />
+            </svg>
+        </span>
+        <input type="text" value="@_search"
+               @oninput="e => { _search = e.Value?.ToString() ?? string.Empty; Filter(); }"
+               placeholder="Search title, ISBN, genre, author..."
+               class="search-input" />
+    </div>
+
+    <!-- Table -->
+    <div class="table-card">
+        @if (_loading)
+        {
+            <div class="spinner-wrap"><div class="spinner"></div></div>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Title</th>
+                            <th>Author</th>
+                            <th>ISBN</th>
+                            <th>Genre</th>
+                            <th>Year</th>
+                            <th>Copies</th>
+                            <th>Status</th>
+                            <AuthorizeView Roles="Admin" Context="h">
+                                <Authorized><th>Actions</th></Authorized>
+                            </AuthorizeView>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!_filtered.Any())
+                        {
+                            <tr class="empty-row"><td colspan="9">No books found.</td></tr>
+                        }
+                        else
+                        {
+                            int i = 1;
+                            @foreach (var b in _filtered)
+                            {
+                                <tr>
+                                    <td class="td-index">@(i++)</td>
+                                    <td class="td-name" style="max-width:160px;">
+                                        <span class="truncate block" style="max-width:150px;">@b.Title</span>
+                                    </td>
+                                    <td class="td-muted">@(b.Author?.FullName ?? "—")</td>
+                                    <td class="td-dim">@(b.ISBN ?? "—")</td>
+                                    <td class="td-muted">@(b.Genre ?? "—")</td>
+                                    <td class="td-muted">@b.PublishedYear</td>
+                                    <td>
+                                        <span class="@(b.AvailableCopies > 0 ? "copies-ok" : "copies-out")">
+                                            @b.AvailableCopies / @b.TotalCopies
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge @(b.IsActive ? "badge-active" : "badge-inactive")">
+                                            @(b.IsActive ? "Active" : "Inactive")
+                                        </span>
+                                    </td>
+                                    <AuthorizeView Roles="Admin" Context="r">
+                                        <Authorized>
+                                            <td>
+                                                <div style="display:flex;gap:6px;">
+                                                    <button @onclick="() => OpenEdit(b)" class="btn-edit">Edit</button>
+                                                    <button @onclick="() => AskDelete(b.Id, b.Title)" class="btn-delete">Delete</button>
+                                                </div>
+                                            </td>
+                                        </Authorized>
+                                    </AuthorizeView>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-footer">Showing @_filtered.Count of @_all.Count books</div>
+        }
+    </div>
+
+    <!-- Modal -->
+    @if (_showModal)
+    {
+        <div class="modal-overlay">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <span class="modal-title">@(_isEditing ? "Edit Book" : "Add Book")</span>
+                    <button @onclick="CloseModal" class="modal-close">✕</button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="_form" OnValidSubmit="Save">
+                        <DataAnnotationsValidator />
+                        @if (!string.IsNullOrEmpty(_err))
+                        {
+                            <div class="form-error">@_err</div>
+                        }
+                        <div class="form-grid">
+                            <div class="col-span-2">
+                                <label class="form-label">Title *</label>
+                                <InputText @bind-Value="_form.Title" placeholder="Book title" class="form-input" />
+                                <ValidationMessage For="@(() => _form.Title)" class="validation-msg" />
+                            </div>
+                            <div>
+                                <label class="form-label">Author *</label>
+                                <InputSelect @bind-Value="_form.AuthorId" class="form-select">
+                                    <option value="0">Select Author</option>
+                                    @foreach (var a in _authors)
+                                    {
+                                        <option value="@a.Id">@a.FullName</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => _form.AuthorId)" class="validation-msg" />
+                            </div>
+                            <div>
+                                <label class="form-label">ISBN</label>
+                                <InputText @bind-Value="_form.ISBN" placeholder="e.g. 978-3-16-148410-0" class="form-input" />
+                            </div>
+                            <div>
+                                <label class="form-label">Genre</label>
+                                <InputText @bind-Value="_form.Genre" placeholder="e.g. Fiction, Science" class="form-input" />
+                            </div>
+                            <div>
+                                <label class="form-label">Published Year</label>
+                                <InputNumber @bind-Value="_form.PublishedYear" placeholder="e.g. 2024" class="form-input" />
+                            </div>
+                            <div>
+                                <label class="form-label">Total Copies *</label>
+                                <InputNumber @bind-Value="_form.TotalCopies" class="form-input" />
+                                <ValidationMessage For="@(() => _form.TotalCopies)" class="validation-msg" />
+                            </div>
+                            <div class="col-span-2">
+                                <label class="form-label">Description</label>
+                                <InputTextArea @bind-Value="_form.Description" rows="3" placeholder="Book description" class="form-textarea" style="width:100%;box-sizing:border-box;" />
+                            </div>
+                            <div class="col-span-2 checkbox-row">
+                                <InputCheckbox @bind-Value="_form.IsActive" style="width:15px;height:15px;accent-color:#D552A3;" />
+                                <label class="checkbox-label">Active</label>
+                            </div>
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" @onclick="CloseModal" class="btn-cancel">Cancel</button>
+                            <button type="submit" disabled="@_saving" class="btn-submit">
+                                @(_saving ? "Saving..." : (_isEditing ? "Update" : "Add Book"))
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    }
+
+    <ConfirmModal IsVisible="_showDelete"
+                  Title="Delete Book"
+                  Message="@($"Delete \"{_deleteName}\"? This cannot be undone.")"
+                  OnConfirm="ConfirmDelete"
+                  OnCancel="@(() => _showDelete = false)" />
+</div>
+
+@code {
+    private List<Book> _all = new(), _filtered = new();
+    private List<Author> _authors = new();
+    private bool _loading = true, _showModal = false, _isEditing = false, _saving = false, _showDelete = false;
+    private int _editId, _deleteId;
+    private string _deleteName = "", _search = "", _err = "";
+    private BookForm _form = new();
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        try
+        {
+            _all = await BookService.GetAllWithAuthorAsync();
+            _authors = await AuthorService.GetAllAsync();
+            Filter();
+        }
+        finally { _loading = false; }
+    }
+
+    private void Filter() =>
+        _filtered = _all.Where(b =>
+            string.IsNullOrEmpty(_search) ||
+            b.Title.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+            (b.ISBN?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (b.Genre?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (b.Author?.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false))
+        .ToList();
+
+    private void OpenAdd() { _form = new BookForm { TotalCopies = 1, IsActive = true }; _isEditing = false; _err = ""; _showModal = true; }
+    private void OpenEdit(Book b) { _editId = b.Id; _form = new BookForm { Title = b.Title, AuthorId = b.AuthorId, ISBN = b.ISBN, Genre = b.Genre, Description = b.Description, PublishedYear = b.PublishedYear, TotalCopies = b.TotalCopies, IsActive = b.IsActive }; _isEditing = true; _err = ""; _showModal = true; }
+    private void CloseModal() { _showModal = false; _err = ""; }
+
+    private async Task Save()
+    {
+        if (_form.AuthorId == 0) { _err = "Please select an author."; return; }
+        _saving = true;
+        try
+        {
+            if (_isEditing)
+            {
+                var e = await BookService.GetByIdAsync(_editId);
+                if (e is not null) { e.Title = _form.Title; e.AuthorId = _form.AuthorId; e.ISBN = _form.ISBN; e.Genre = _form.Genre; e.Description = _form.Description; e.PublishedYear = _form.PublishedYear; e.TotalCopies = _form.TotalCopies; e.IsActive = _form.IsActive; await BookService.UpdateAsync(e); }
+            }
+            else { await BookService.AddAsync(new Book { Title = _form.Title, AuthorId = _form.AuthorId, ISBN = _form.ISBN, Genre = _form.Genre, Description = _form.Description, PublishedYear = _form.PublishedYear, TotalCopies = _form.TotalCopies, IsActive = _form.IsActive }); }
+            CloseModal(); await Load();
+        }
+        catch (Exception ex) { _err = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void AskDelete(int id, string name) { _deleteId = id; _deleteName = name; _showDelete = true; }
+    private async Task ConfirmDelete() { try { await BookService.DeleteAsync(_deleteId); await Load(); } catch { } finally { _showDelete = false; } }
+
+    public class BookForm
+    {
+        [Required(ErrorMessage = "Title is required")]
+        public string Title { get; set; } = "";
+        [Range(1, int.MaxValue, ErrorMessage = "Select an author")]
+        public int AuthorId { get; set; }
+        public string? ISBN { get; set; }
+        public string? Genre { get; set; }
+        public string? Description { get; set; }
+        public int PublishedYear { get; set; } = DateTime.Now.Year;
+        [Range(1, int.MaxValue, ErrorMessage = "Must have at least 1 copy")]
+        public int TotalCopies { get; set; } = 1;
+        public bool IsActive { get; set; } = true;
+    }
+}

@@ -1,0 +1,633 @@
+﻿@page "/borrows"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject IBorrowService BorrowService
+@inject IBookService BookService
+@inject IUserService UserService
+@inject AuthStateProvider AuthProvider
+
+<PageTitle>Borrows — Library Management</PageTitle>
+
+<style>
+    .lms-btn-primary {
+        background: linear-gradient(135deg, #831C91, #D552A3);
+        color: #fff;
+        border: none;
+        cursor: pointer;
+        transition: opacity .18s, transform .12s;
+    }
+
+        .lms-btn-primary:hover {
+            opacity: .88;
+            transform: translateY(-1px);
+        }
+
+        .lms-btn-primary:active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+    .lms-btn-return {
+        border: 1px solid #34d399;
+        color: #34d399;
+        background: transparent;
+        cursor: pointer;
+        transition: background .15s, transform .12s;
+    }
+
+        .lms-btn-return:hover {
+            background: rgba(52,211,153,.10);
+            transform: translateY(-1px);
+        }
+
+    .lms-btn-danger {
+        border: 1px solid #D552A3;
+        color: #D552A3;
+        background: transparent;
+        cursor: pointer;
+        transition: background .15s, transform .12s;
+    }
+
+        .lms-btn-danger:hover {
+            background: rgba(213,82,163,.12);
+            transform: translateY(-1px);
+        }
+
+    .lms-btn-confirm-return {
+        background: linear-gradient(135deg, #34d399, #10b981);
+        color: #04083A;
+        border: none;
+        cursor: pointer;
+        transition: opacity .18s, transform .12s;
+    }
+
+        .lms-btn-confirm-return:hover {
+            opacity: .88;
+            transform: translateY(-1px);
+        }
+
+    .lms-row {
+        transition: background .15s;
+    }
+
+        .lms-row:hover {
+            background: rgba(255,112,191,.04) !important;
+        }
+
+    .lms-input {
+        background: #0D0629;
+        border: 1px solid #462C7D;
+        color: #e5d6f7;
+        outline: none;
+        transition: border-color .15s, box-shadow .15s;
+    }
+
+        .lms-input:focus {
+            border-color: #D552A3;
+            box-shadow: 0 0 0 3px rgba(213,82,163,.18);
+        }
+
+    .lms-select {
+        background: #0D0629;
+        border: 1px solid #462C7D;
+        color: #8b7aac;
+        outline: none;
+        transition: border-color .15s;
+    }
+
+        .lms-select:focus {
+            border-color: #D552A3;
+        }
+
+    .lms-select-white {
+        color: #e5d6f7;
+    }
+
+    .lms-card {
+        background: #0D0629;
+        border: 1px solid #2A1558;
+    }
+
+    .lms-modal-overlay {
+        background: rgba(4,2,18,.82);
+        backdrop-filter: blur(2px);
+    }
+
+    .lms-modal-card {
+        background: #0D0629;
+        border: 1px solid #2A1558;
+        border-radius: 12px;
+    }
+
+    .lms-modal-header {
+        border-bottom: 1px solid #2A1558;
+    }
+
+    .lms-thead {
+        background: #0A0222;
+    }
+
+    .lms-th {
+        color: #D552A3;
+        letter-spacing: .05em;
+    }
+
+    .lms-search-icon {
+        color: #D552A3;
+    }
+
+    .lms-count {
+        color: #5a4a7a;
+    }
+
+    .lms-page-subtitle {
+        color: #8b7aac;
+    }
+
+    .lms-row-num {
+        color: #5a4a7a;
+    }
+
+    .lms-cell-muted {
+        color: #8b7aac;
+    }
+
+    .lms-cell-white {
+        color: #f3ecff;
+    }
+
+    .lms-info-box {
+        background: #0A0222;
+        border: 1px solid #2A1558;
+        border-radius: 8px;
+    }
+
+    .lms-overdue {
+        color: #FF70BF;
+    }
+
+    .lms-spinner {
+        border-color: #D552A3;
+    }
+
+    .lms-borrower-info {
+        background: #0A0222;
+        border: 1px solid #2A1558;
+        border-radius: 6px;
+    }
+</style>
+
+<!-- Toolbar -->
+<div class="flex items-center justify-between mb-5">
+    <p class="text-2xl lms-page-subtitle">Manage book borrowing records</p>
+    <button @onclick="OpenBorrowModal"
+            class="lms-btn-primary flex items-center gap-2 px-4 py-2 rounded-md text-xs font-bold">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 4v16m8-8H4" />
+        </svg>
+        Borrow a Book
+    </button>
+</div>
+
+<!-- Search + Filter -->
+<div class="flex flex-wrap gap-3 mb-5">
+    <div class="relative" style="flex:1;min-width:200px;">
+        <span class="absolute inset-y-0 left-3 flex items-center pointer-events-none lms-search-icon">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0" />
+            </svg>
+        </span>
+        <input type="text" value="@_search"
+               @oninput="e => { _search = e.Value?.ToString() ?? string.Empty; Filter(); }"
+               placeholder="Search book title or borrower..."
+               class="lms-input w-full text-sm rounded-md"
+               style="padding:8px 12px 8px 32px;" />
+    </div>
+    <select @onchange="OnStatusFilterChanged"
+            class="lms-select text-sm rounded-md px-3 py-2"
+            style="min-width:150px;">
+        <option value="">All Status</option>
+        <option value="Active">Active</option>
+        <option value="Returned">Returned</option>
+        <option value="Overdue">Overdue</option>
+    </select>
+</div>
+
+<!-- Table -->
+<div class="lms-card rounded-lg overflow-hidden">
+    @if (_loading)
+    {
+        <div class="flex justify-center py-16">
+            <div class="animate-spin rounded-full h-8 w-8 border-b-2 lms-spinner"></div>
+        </div>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead>
+                    <tr class="lms-thead">
+                        <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">#</th>
+                        <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Book</th>
+                        <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Borrower</th>
+                        <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Borrow Date</th>
+                        <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Due Date</th>
+                        <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Status</th>
+                        <th class="text-left px-4 py-3 font-semibold uppercase tracking-wider lms-th">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!_filtered.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="px-5 py-10 text-center lms-cell-muted">
+                                No borrow records found.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        int i = 1;
+                        @foreach (var b in _filtered)
+                        {
+                            <tr class="lms-row border-t" style="border-color:#2A1558;">
+                                <td class="px-4 py-3 lms-row-num">@(i++)</td>
+                                <td class="px-4 py-3 lms-cell-white font-medium">
+                                    @(b.Book?.Title ?? "—")
+                                </td>
+                                <td class="px-4 py-3 lms-cell-muted">
+                                    @(b.User?.FirstName ?? "—")
+                                </td>
+                                <td class="px-4 py-3 lms-cell-muted">
+                                    @b.BorrowDate.ToString("MMM dd, yyyy")
+                                </td>
+                                <td class="px-4 py-3"
+                                    style="@(b.DueDate < DateTime.UtcNow && b.Status == BorrowStatus.Active
+                                                                                    ? "color:#FF70BF;font-weight:600;"
+                                                                                    : "color:#8b7aac;")">
+                                    @b.DueDate.ToString("MMM dd, yyyy")
+                                </td>
+                                <td class="px-4 py-3">
+                                    <span class="px-2 py-0.5 rounded-full font-semibold"
+                                          style="@GetStatusStyle(b.Status)">
+                                        @b.Status
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="flex gap-2">
+                                        @if (b.Status == BorrowStatus.Active && b.Return is null)
+                                        {
+                                            <button @onclick="() => OpenReturnModal(b)"
+                                                    class="lms-btn-return px-2 py-1 rounded text-xs font-semibold">
+                                                Return
+                                            </button>
+                                        }
+                                        <AuthorizeView Roles="Admin" Context="r">
+                                            <Authorized>
+                                                <button @onclick="() => AskDelete(b.Id, GetBorrowDeleteLabel(b))"
+                                                        class="lms-btn-danger px-2 py-1 rounded text-xs font-semibold">
+                                                    Delete
+                                                </button>
+                                            </Authorized>
+                                        </AuthorizeView>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="px-4 py-2 border-t text-xs lms-count" style="border-color:#2A1558;">
+            Showing @_filtered.Count of @_all.Count records
+        </div>
+    }
+</div>
+
+<!-- Borrow Book Modal -->
+@if (_showBorrowModal)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 lms-modal-overlay">
+        <div class="lms-modal-card w-full shadow-2xl" style="max-width:460px;">
+            <div class="lms-modal-header flex items-center justify-between px-5 py-4">
+                <h3 class="lms-cell-white font-semibold text-sm">Borrow a Book</h3>
+                <button @onclick="CloseBorrowModal"
+                        style="color:#8b7aac;background:none;border:none;cursor:pointer;font-size:16px;transition:color .15s;"
+                        onmouseover="this.style.color='#FF70BF'" onmouseout="this.style.color='#8b7aac'">
+                    ✕
+                </button>
+            </div>
+            <EditForm Model="_borrowForm" OnValidSubmit="ProcessBorrow" class="p-5">
+                <DataAnnotationsValidator />
+                @if (!string.IsNullOrEmpty(_err))
+                {
+                    <div class="mb-4 p-3 rounded-md text-xs"
+                         style="background:rgba(213,82,163,.1);border:1px solid rgba(213,82,163,.3);color:#FF70BF;">
+                        @_err
+                    </div>
+                }
+                <div class="space-y-4">
+
+                    <div>
+                        <label class="block text-xs font-medium mb-1 lms-cell-muted">Book *</label>
+                        <InputSelect @bind-Value="_borrowForm.BookId"
+                                     class="lms-select w-full text-sm rounded-md"
+                                     style="padding:8px 10px;">
+                            <option value="0">Select Book</option>
+                            @foreach (var bk in _availableBooks)
+                            {
+                                <option value="@bk.Id">
+                                    @bk.Title (@bk.AvailableCopies available)
+                                </option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => _borrowForm.BookId)"
+                                           class="text-xs mt-1" style="color:#FF70BF;" />
+                    </div>
+
+                    <AuthorizeView Roles="Admin" Context="adminBorrow">
+                        <Authorized>
+                            <div>
+                                <label class="block text-xs font-medium mb-1 lms-cell-muted">Borrower *</label>
+                                <InputSelect @bind-Value="_borrowForm.UserId"
+                                             class="lms-select w-full text-sm rounded-md"
+                                             style="padding:8px 10px;">
+                                    <option value="0">Select User</option>
+                                    @foreach (var u in _users)
+                                    {
+                                        <option value="@u.Id">@u.FirstName (@u.Username)</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => _borrowForm.UserId)"
+                                                   class="text-xs mt-1" style="color:#FF70BF;" />
+                            </div>
+                        </Authorized>
+                        <NotAuthorized>
+                            <div class="lms-borrower-info p-3 text-xs lms-cell-muted">
+                                Borrowing as: <span class="lms-cell-white font-semibold">@AuthProvider.CurrentUsername</span>
+                            </div>
+                        </NotAuthorized>
+                    </AuthorizeView>
+
+                    <div>
+                        <label class="block text-xs font-medium mb-1 lms-cell-muted">Due Date *</label>
+                        <input type="date"
+                               value="@_borrowForm.DueDate.ToString("yyyy-MM-dd")"
+                               min="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")"
+                               @onchange="e => { if (DateTime.TryParse(e.Value?.ToString(), out var d)) _borrowForm.DueDate = d; }"
+                               class="lms-input w-full text-sm rounded-md"
+                               style="padding:8px 10px;" />
+                    </div>
+                </div>
+
+                <div class="flex gap-3 mt-5">
+                    <button type="button" @onclick="CloseBorrowModal"
+                            class="flex-1 py-2 rounded-md text-xs lms-cell-muted"
+                            style="border:1px solid #2A1558;background:transparent;cursor:pointer;transition:border-color .15s;"
+                            onmouseover="this.style.borderColor='#462C7D'" onmouseout="this.style.borderColor='#2A1558'">
+                        Cancel
+                    </button>
+                    <button type="submit" disabled="@_saving"
+                            class="lms-btn-primary flex-1 py-2 rounded-md text-xs font-bold disabled:opacity-50">
+                        @(_saving ? "Processing..." : "Confirm Borrow")
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<!-- Quick Return Modal -->
+@if (_showReturnModal && _selectedBorrow is not null)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 lms-modal-overlay">
+        <div class="lms-modal-card w-full shadow-2xl" style="max-width:420px;">
+            <div class="lms-modal-header flex items-center justify-between px-5 py-4">
+                <h3 class="lms-cell-white font-semibold text-sm">Process Return</h3>
+                <button @onclick="() => _showReturnModal = false"
+                        style="color:#8b7aac;background:none;border:none;cursor:pointer;font-size:16px;transition:color .15s;"
+                        onmouseover="this.style.color='#FF70BF'" onmouseout="this.style.color='#8b7aac'">
+                    ✕
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                @if (!string.IsNullOrEmpty(_err))
+                {
+                    <div class="p-3 rounded-md text-xs"
+                         style="background:rgba(213,82,163,.1);border:1px solid rgba(213,82,163,.3);color:#FF70BF;">
+                        @_err
+                    </div>
+                }
+
+                <div class="lms-info-box p-3">
+                    <p class="text-xs lms-cell-muted">Returning book:</p>
+                    <p class="lms-cell-white font-semibold text-sm mt-1">
+                        @(_selectedBorrow.Book?.Title ?? "—")
+                    </p>
+                    <p class="text-xs mt-1 lms-cell-muted">
+                        Borrowed by @(_selectedBorrow.User?.FirstName) ·
+                        Due @_selectedBorrow.DueDate.ToString("MMM dd, yyyy")
+                    </p>
+                    @if (_selectedBorrow.DueDate < DateTime.UtcNow)
+                    {
+                        <p class="text-xs mt-1 font-semibold lms-overdue">
+                            ⚠ Overdue by @((DateTime.UtcNow - _selectedBorrow.DueDate).Days) day(s)
+                        </p>
+                    }
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium mb-1 lms-cell-muted">Book Condition</label>
+                    <select @onchange="OnReturnConditionChanged"
+                            class="lms-select lms-select-white w-full text-sm rounded-md px-3 py-2">
+                        <option value="Good">Good</option>
+                        <option value="Damaged">Damaged</option>
+                        <option value="Lost">Lost</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium mb-1 lms-cell-muted">Late Fee (₱)</label>
+                    <input type="number" step="0.01" min="0"
+                           value="@_lateFee"
+                           @onchange="e => { if (decimal.TryParse(e.Value?.ToString(), out var f)) _lateFee = f; }"
+                           class="lms-input w-full text-sm rounded-md"
+                           style="padding:8px 10px;" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium mb-1 lms-cell-muted">Remarks</label>
+                    <textarea rows="2" @bind="_returnRemarks"
+                              placeholder="Optional remarks"
+                              class="lms-input w-full text-sm rounded-md resize-none"
+                              style="padding:8px 10px;"></textarea>
+                </div>
+
+                <div class="flex gap-3">
+                    <button @onclick="() => _showReturnModal = false"
+                            class="flex-1 py-2 rounded-md text-xs lms-cell-muted"
+                            style="border:1px solid #2A1558;background:transparent;cursor:pointer;transition:border-color .15s;"
+                            onmouseover="this.style.borderColor='#462C7D'" onmouseout="this.style.borderColor='#2A1558'">
+                        Cancel
+                    </button>
+                    <button @onclick="ConfirmReturn" disabled="@_saving"
+                            class="lms-btn-confirm-return flex-1 py-2 rounded-md text-xs font-bold disabled:opacity-50">
+                        @(_saving ? "Processing..." : "Confirm Return")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal IsVisible="_showDelete"
+              Title="Delete Borrow Record"
+              Message="@($"Delete borrow record for \"{_deleteName}\"?")"
+              OnConfirm="ConfirmDelete"
+              OnCancel="@(() => _showDelete = false)" />
+
+@code {
+    private List<Borrow> _all = new(), _filtered = new();
+    private List<Book> _availableBooks = new();
+    private List<User> _users = new();
+
+    private bool _loading = true, _showBorrowModal = false, _showReturnModal = false,
+                    _saving = false, _showDelete = false;
+    private int _deleteId, _currentUserId;
+    private string _deleteName = "", _search = "", _statusFilter = "", _err = "";
+    private string _returnCondition = "Good", _returnRemarks = "";
+    private decimal _lateFee = 0;
+    private Borrow? _selectedBorrow;
+
+    private BorrowForm _borrowForm = new();
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        try
+        {
+            _all = await BorrowService.GetAllWithDetailsAsync();
+            _availableBooks = (await BookService.GetAllWithAuthorAsync())
+                                .Where(b => b.AvailableCopies > 0 && b.IsActive).ToList();
+            _users = await UserService.GetAllUsersAsync();
+
+            var currentUserEmail = AuthProvider.CurrentUsername;
+            var cu = _users.FirstOrDefault(u =>
+                u.Username.Equals(currentUserEmail, StringComparison.OrdinalIgnoreCase));
+            _currentUserId = cu?.Id ?? 0;
+
+            if (!AuthProvider.IsAdmin && _currentUserId > 0)
+                _all = _all.Where(b => b.UserId == _currentUserId).ToList();
+
+            Filter();
+        }
+        finally { _loading = false; }
+    }
+
+    private string GetBorrowDeleteLabel(Borrow b) =>
+    b.Book?.Title ?? "record";
+
+    private void OnReturnConditionChanged(ChangeEventArgs e) =>
+        _returnCondition = e.Value?.ToString() ?? "Good";
+
+    private void Filter() =>
+        _filtered = _all.Where(b =>
+            (string.IsNullOrEmpty(_search) ||
+             (b.Book?.Title.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (b.User?.FirstName.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false)) &&
+            (string.IsNullOrEmpty(_statusFilter) ||
+             b.Status.ToString() == _statusFilter))
+        .ToList();
+
+    private void OnStatusFilterChanged(ChangeEventArgs e)
+    {
+        _statusFilter = e.Value?.ToString() ?? string.Empty;
+        Filter();
+    }
+
+    private void OpenBorrowModal()
+    {
+        _borrowForm = new BorrowForm
+        {
+            DueDate = DateTime.Today.AddDays(14),
+            UserId = AuthProvider.IsAdmin ? 0 : _currentUserId
+        };
+        _err = ""; _showBorrowModal = true;
+    }
+
+    private void CloseBorrowModal() { _showBorrowModal = false; _err = ""; }
+
+    private async Task ProcessBorrow()
+    {
+        if (_borrowForm.BookId == 0) { _err = "Please select a book."; return; }
+
+        var userId = AuthProvider.IsAdmin ? _borrowForm.UserId : _currentUserId;
+        if (userId == 0) { _err = "Please select a borrower."; return; }
+
+        _saving = true;
+        try
+        {
+            await BorrowService.BorrowBookAsync(userId, _borrowForm.BookId, _borrowForm.DueDate);
+            CloseBorrowModal();
+            await Load();
+        }
+        catch (Exception ex) { _err = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void OpenReturnModal(Borrow b)
+    {
+        _selectedBorrow = b;
+        _returnCondition = "Good";
+        _returnRemarks = "";
+        _lateFee = b.DueDate < DateTime.UtcNow
+            ? (decimal)(DateTime.UtcNow - b.DueDate).Days * 5
+            : 0;
+        _err = "";
+        _showReturnModal = true;
+    }
+
+    private async Task ConfirmReturn()
+    {
+        if (_selectedBorrow is null) return;
+        _saving = true;
+        try
+        {
+            await BorrowService.UpdateAsync(_selectedBorrow);
+            _showReturnModal = false;
+            Navigation.NavigateTo("/returns");
+        }
+        catch (Exception ex) { _err = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void AskDelete(int id, string name) { _deleteId = id; _deleteName = name; _showDelete = true; }
+    private async Task ConfirmDelete()
+    {
+        try { await BorrowService.DeleteAsync(_deleteId); await Load(); }
+        catch { }
+        finally { _showDelete = false; }
+    }
+
+    private static string GetStatusStyle(BorrowStatus s) => s switch
+    {
+        BorrowStatus.Active => "background:rgba(52,211,153,.12);color:#34d399;",
+        BorrowStatus.Returned => "background:rgba(255,112,191,.10);color:#FF70BF;",
+        BorrowStatus.Overdue => "background:rgba(213,82,163,.15);color:#D552A3;",
+        _ => "background:rgba(131,28,145,.12);color:#C879E8;"
+    };
+
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    public class BorrowForm
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Select a book")]
+        public int BookId { get; set; }
+        public int UserId { get; set; }
+        public DateTime DueDate { get; set; } = DateTime.Today.AddDays(14);
+    }
+}

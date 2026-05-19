@@ -1,0 +1,27 @@
+﻿<a href="@Href"
+   class="block rounded-xl border p-5 transition-all duration-200 hover:scale-[1.02] cursor-pointer"
+   style="background:#0D0629;border-color:#2A1558;text-decoration:none;"
+   onmouseover="this.style.borderColor='#831C91';this.style.boxShadow='0 0 0 1px rgba(131,28,145,.35)';"
+   onmouseout="this.style.borderColor='#2A1558';this.style.boxShadow='none';">
+    <div class="flex items-center justify-between mb-3">
+        <div class="w-11 h-11 rounded-lg flex items-center justify-center flex-shrink-0"
+             style="background:@IconBg;color:@Color;">
+            @Icon
+        </div>
+        <span class="text-3xl font-bold" style="color:#f3ecff;">@Value</span>
+    </div>
+    <p class="text-sm font-medium mb-3" style="color:#8b7aac;">@Title</p>
+    <div class="h-1 rounded-full" style="background:rgba(70,44,125,.35);">
+        <div class="h-1 rounded-full" style="width:@FillWidth%;background:@Color;"></div>
+    </div>
+</a>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "0";
+    [Parameter] public string Color { get; set; } = "#D552A3";
+    [Parameter] public string IconBg { get; set; } = "rgba(213,82,163,0.12)";
+    [Parameter] public string Href { get; set; } = "/";
+    [Parameter] public int FillWidth { get; set; } = 60;
+    [Parameter] public RenderFragment? Icon { get; set; }
+}

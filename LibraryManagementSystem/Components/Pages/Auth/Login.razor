@@ -1,0 +1,472 @@
+﻿@* Components/Pages/Login.razor *@
+@page "/login"
+@layout EmptyLayout
+@rendermode InteractiveServer
+@inject IUserService UserService
+@inject AuthStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Login — Library Management</PageTitle>
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap');
+
+    .auth-root {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        background: #0E0616;
+        font-family: 'DM Sans', sans-serif;
+        position: relative;
+        overflow: hidden;
+    }
+
+        /* Radial glow orbs */
+        .auth-root::before {
+            content: '';
+            position: fixed;
+            top: -120px;
+            left: -120px;
+            width: 480px;
+            height: 480px;
+            background: radial-gradient(circle, rgba(131,28,145,0.35) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .auth-root::after {
+            content: '';
+            position: fixed;
+            bottom: -100px;
+            right: -80px;
+            width: 420px;
+            height: 420px;
+            background: radial-gradient(circle, rgba(213,82,163,0.25) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+    .auth-card {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 420px;
+        background: rgba(255,255,255,0.03);
+        border: 1px solid rgba(213,82,163,0.2);
+        border-radius: 20px;
+        padding: 2.75rem 2.5rem;
+        box-shadow: 0 0 0 1px rgba(255,112,191,0.05), 0 25px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,112,191,0.1);
+        backdrop-filter: blur(12px);
+        animation: fadeSlideUp 0.5s cubic-bezier(0.22,1,0.36,1) both;
+    }
+
+    @@keyframes fadeSlideUp {
+        from {
+            opacity: 0;
+            transform: translateY(28px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Decorative top accent line */
+    .auth-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 15%;
+        right: 15%;
+        height: 2px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, transparent, #D552A3, #FF70BF, #D552A3, transparent);
+    }
+
+    .auth-logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 0.5rem;
+    }
+
+    .auth-logo-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #831C91, #D552A3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 16px rgba(213,82,163,0.4);
+    }
+
+    .auth-title {
+        font-family: 'Playfair Display', serif;
+        font-size: 1.85rem;
+        font-weight: 700;
+        text-align: center;
+        background: linear-gradient(135deg, #FF70BF 0%, #D552A3 60%, #831C91 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 0.25rem;
+    }
+
+    .auth-subtitle {
+        text-align: center;
+        font-size: 0.78rem;
+        color: rgba(255,255,255,0.35);
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        margin-bottom: 2rem;
+    }
+
+    .auth-error {
+        margin-bottom: 1.25rem;
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        font-size: 0.82rem;
+        background: rgba(239,68,68,0.08);
+        border: 1px solid rgba(239,68,68,0.25);
+        color: #fb7185;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .form-group {
+        margin-bottom: 1.1rem;
+    }
+
+    .form-label {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 500;
+        color: rgba(255,112,191,0.7);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+    }
+
+    .input-wrapper {
+        position: relative;
+    }
+
+    .input-icon {
+        position: absolute;
+        top: 50%;
+        left: 14px;
+        transform: translateY(-50%);
+        color: #831C91;
+        pointer-events: none;
+        transition: color 0.2s;
+    }
+
+    .auth-input {
+        width: 100%;
+        box-sizing: border-box;
+        background: rgba(70,44,125,0.12);
+        border: 1px solid rgba(70,44,125,0.45);
+        border-radius: 10px;
+        padding: 11px 14px 11px 40px;
+        font-size: 0.875rem;
+        font-family: 'DM Sans', sans-serif;
+        color: #fff;
+        outline: none;
+        transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+
+        .auth-input::placeholder {
+            color: rgba(255,255,255,0.22);
+        }
+
+        .auth-input:focus {
+            border-color: #D552A3;
+            background: rgba(70,44,125,0.22);
+            box-shadow: 0 0 0 3px rgba(213,82,163,0.15);
+        }
+
+            .auth-input:focus + .focus-ring,
+            .input-wrapper:focus-within .input-icon {
+                color: #FF70BF;
+            }
+
+    .auth-btn {
+        width: 100%;
+        margin-top: 0.5rem;
+        padding: 12px;
+        border: none;
+        border-radius: 10px;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 0.9rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        cursor: pointer;
+        background: linear-gradient(135deg, #831C91 0%, #D552A3 60%, #FF70BF 100%);
+        color: #fff;
+        position: relative;
+        overflow: hidden;
+        transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+        box-shadow: 0 6px 24px rgba(213,82,163,0.35);
+    }
+
+        .auth-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .auth-btn:hover:not(:disabled)::before {
+            opacity: 1;
+        }
+
+        .auth-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 32px rgba(213,82,163,0.45);
+        }
+
+        .auth-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .auth-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+    .spinner {
+        display: inline-block;
+        width: 15px;
+        height: 15px;
+        border: 2px solid rgba(255,255,255,0.3);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+        vertical-align: middle;
+        margin-right: 8px;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .auth-footer {
+        text-align: center;
+        font-size: 0.82rem;
+        color: rgba(255,255,255,0.35);
+        margin-top: 1.5rem;
+    }
+
+    .auth-link {
+        color: #FF70BF;
+        font-weight: 500;
+        text-decoration: none;
+        transition: color 0.2s;
+    }
+
+        .auth-link:hover {
+            color: #fff;
+            text-decoration: underline;
+        }
+
+    .divider {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 1.5rem 0;
+    }
+
+    .divider-line {
+        flex: 1;
+        height: 1px;
+        background: rgba(70,44,125,0.4);
+    }
+
+    .divider-text {
+        font-size: 0.7rem;
+        color: rgba(255,255,255,0.2);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    /* Floating dots decoration */
+    .dot {
+        position: fixed;
+        border-radius: 50%;
+        background: rgba(213,82,163,0.15);
+        animation: float 6s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .dot-1 {
+        width: 6px;
+        height: 6px;
+        top: 20%;
+        left: 10%;
+        animation-delay: 0s;
+    }
+
+    .dot-2 {
+        width: 4px;
+        height: 4px;
+        top: 60%;
+        left: 5%;
+        animation-delay: 2s;
+    }
+
+    .dot-3 {
+        width: 5px;
+        height: 5px;
+        top: 35%;
+        right: 8%;
+        animation-delay: 1s;
+    }
+
+    .dot-4 {
+        width: 3px;
+        height: 3px;
+        top: 75%;
+        right: 15%;
+        animation-delay: 3s;
+    }
+
+    @@keyframes float {
+        0%, 100% {
+            transform: translateY(0);
+            opacity: 0.5;
+        }
+
+        50% {
+            transform: translateY(-12px);
+            opacity: 1;
+        }
+    }
+</style>
+
+<div class="auth-root">
+    <div class="dot dot-1"></div>
+    <div class="dot dot-2"></div>
+    <div class="dot dot-3"></div>
+    <div class="dot dot-4"></div>
+
+    <div class="auth-card">
+        <!-- Logo mark -->
+        <div class="auth-logo">
+            <div class="auth-logo-icon">
+                <svg width="20" height="20" fill="white" viewBox="0 0 24 24">
+                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                </svg>
+            </div>
+        </div>
+
+        <h2 class="auth-title">Welcome back</h2>
+        <p class="auth-subtitle">Library Management System</p>
+
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="auth-error">
+                <svg width="15" height="15" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                </svg>
+                @_error
+            </div>
+        }
+
+        <!-- Email -->
+        <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <div class="input-wrapper">
+                <span class="input-icon">
+                    <svg width="16" height="16" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
+                        <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
+                    </svg>
+                </span>
+                <input type="email" @bind="_email"
+                       placeholder="you@example.com"
+                       class="auth-input"
+                       @onkeydown="OnKeyDown" />
+            </div>
+        </div>
+
+        <!-- Password -->
+        <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Password</label>
+            <div class="input-wrapper">
+                <span class="input-icon">
+                    <svg width="16" height="16" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                    </svg>
+                </span>
+                <input type="password" @bind="_password"
+                       placeholder="••••••••"
+                       class="auth-input"
+                       @onkeydown="OnKeyDown" />
+            </div>
+        </div>
+
+        <!-- Submit -->
+        <button @onclick="HandleLogin" disabled="@_loading" class="auth-btn">
+            @if (_loading)
+            {
+                <span class="spinner"></span>
+                <span>Signing in...</span>
+            }
+            else
+            {
+                <span>Sign In</span>
+            }
+        </button>
+
+        <p class="auth-footer">
+            Don't have an account?&nbsp;
+            <a href="/register" class="auth-link">Create one</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    private string _email = "";
+    private string _password = "";
+    private string _error = "";
+    private bool _loading = false;
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await HandleLogin();
+    }
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(_email) || string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "Please enter your email and password.";
+            return;
+        }
+
+        _loading = true;
+        _error = "";
+
+        try
+        {
+            var user = await UserService.LoginAsync(_email.Trim(), _password);
+            if (user is null) { _error = "Invalid email or password."; return; }
+
+            AuthProvider.SetUser(user.Username, user.Role);
+            Navigation.NavigateTo("/");
+        }
+        catch (Exception ex) { _error = "Login failed: " + ex.Message; }
+        finally { _loading = false; StateHasChanged(); }
+    }
+}

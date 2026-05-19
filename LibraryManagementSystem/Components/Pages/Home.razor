@@ -1,0 +1,500 @@
+﻿@* Components/Pages/Home.razor *@
+@page "/"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject IBookService BookService
+@inject IAuthorService AuthorService
+@inject IBorrowService BorrowService
+@inject IReturnService ReturnService
+@inject AuthStateProvider AuthProvider
+
+<PageTitle>Dashboard — Library Management</PageTitle>
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500&display=swap');
+
+    .dash {
+        font-family: 'DM Sans', sans-serif;
+    }
+
+    /* ── Spinner ── */
+    .dash-spinner {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 260px;
+    }
+
+    .spinner {
+        width: 36px;
+        height: 36px;
+        border: 2px solid rgba(213,82,163,0.2);
+        border-top-color: #D552A3;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* ── Welcome Banner ── */
+    .welcome-banner {
+        border-radius: 14px;
+        border: 1px solid rgba(70,44,125,0.4);
+        padding: 20px 24px;
+        margin-bottom: 24px;
+        background: rgba(70,44,125,0.1);
+        position: relative;
+        overflow: hidden;
+    }
+
+        .welcome-banner::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #831C91, #FF70BF, #D552A3, transparent);
+        }
+
+        .welcome-banner::after {
+            content: '';
+            position: absolute;
+            top: -60px;
+            right: -40px;
+            width: 200px;
+            height: 200px;
+            background: radial-gradient(circle, rgba(131,28,145,0.2) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+    .welcome-title {
+        font-family: 'Playfair Display', serif;
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: #fff;
+        margin-bottom: 4px;
+        position: relative;
+        z-index: 1;
+    }
+
+        .welcome-title span {
+            background: linear-gradient(135deg, #FF70BF, #D552A3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+    .welcome-sub {
+        font-size: 0.8rem;
+        color: rgba(255,255,255,0.35);
+        position: relative;
+        z-index: 1;
+    }
+
+    /* ── Stat Cards Grid ── */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+
+    @@media (min-width: 1200px) {
+        .stats-grid {
+            grid-template-columns: repeat(4, 1fr);
+        }
+    }
+
+    .stat-card {
+        border-radius: 14px;
+        border: 1px solid rgba(70,44,125,0.35);
+        background: rgba(255,255,255,0.02);
+        padding: 18px 20px;
+        position: relative;
+        overflow: hidden;
+        text-decoration: none;
+        display: block;
+        transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(213,82,163,0.35);
+            box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+        }
+
+    .stat-card-glow {
+        position: absolute;
+        top: -30px;
+        right: -20px;
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        pointer-events: none;
+        opacity: 0.5;
+    }
+
+    .stat-icon-wrap {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 14px;
+    }
+
+        .stat-icon-wrap svg {
+            width: 18px;
+            height: 18px;
+        }
+
+    .stat-label {
+        font-size: 0.68rem;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: rgba(255,255,255,0.35);
+        margin-bottom: 4px;
+    }
+
+    .stat-value {
+        font-family: 'Playfair Display', serif;
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1;
+        color: #fff;
+    }
+
+    .stat-bar-track {
+        margin-top: 14px;
+        height: 3px;
+        border-radius: 99px;
+        background: rgba(255,255,255,0.07);
+        overflow: hidden;
+    }
+
+    .stat-bar-fill {
+        height: 100%;
+        border-radius: 99px;
+        transition: width 0.6s cubic-bezier(0.22,1,0.36,1);
+    }
+
+    /* ── Section Cards (tables) ── */
+    .section-card {
+        border-radius: 14px;
+        border: 1px solid rgba(70,44,125,0.35);
+        background: rgba(255,255,255,0.02);
+        overflow: hidden;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+
+    .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        border-bottom: 1px solid rgba(70,44,125,0.25);
+    }
+
+    .section-title {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #fff;
+    }
+
+    .section-link {
+        font-size: 0.72rem;
+        color: #D552A3;
+        text-decoration: none;
+        transition: color 0.15s;
+    }
+
+        .section-link:hover {
+            color: #FF70BF;
+        }
+
+    .table-scroll {
+        overflow-x: auto;
+    }
+
+    .dash table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.78rem;
+    }
+
+    .dash thead tr {
+        background: rgba(70,44,125,0.2);
+    }
+
+    .dash th {
+        text-align: left;
+        padding: 10px 20px;
+        font-size: 0.63rem;
+        font-weight: 600;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: #D552A3;
+        white-space: nowrap;
+    }
+
+    .dash tbody tr {
+        border-top: 1px solid rgba(70,44,125,0.18);
+        transition: background 0.15s;
+    }
+
+        .dash tbody tr:hover {
+            background: rgba(213,82,163,0.04);
+        }
+
+    .dash td {
+        padding: 11px 20px;
+        vertical-align: middle;
+    }
+
+    .td-title {
+        color: #fff;
+        font-weight: 500;
+    }
+
+    .td-muted {
+        color: rgba(255,255,255,0.38);
+    }
+
+    .td-empty {
+        padding: 40px;
+        text-align: center;
+        color: rgba(255,255,255,0.2);
+    }
+
+    .status-badge {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 0.67rem;
+        font-weight: 600;
+    }
+
+    .copies-ok {
+        color: #a78bfa;
+        font-weight: 600;
+    }
+
+    .copies-out {
+        color: #f87171;
+        font-weight: 600;
+    }
+</style>
+
+<div class="dash">
+
+    @if (_loading)
+    {
+        <div class="dash-spinner"><div class="spinner"></div></div>
+    }
+    else
+    {
+        <!-- Welcome Banner -->
+        <div class="welcome-banner">
+            <h2 class="welcome-title text-2xl">
+                Welcome back, <span>@AuthProvider.CurrentUsername</span> 👋
+            </h2>
+            <p class="welcome-sub">Here's what's happening in the library today.</p>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+
+            <!-- Total Books -->
+            <a href="/books" class="stat-card" style="text-decoration:none;">
+                <div class="stat-card-glow" style="background:radial-gradient(circle, rgba(167,139,250,0.3) 0%, transparent 70%);"></div>
+                <div class="stat-icon-wrap" style="background:rgba(167,139,250,0.12);">
+                    <svg fill="none" stroke="#a78bfa" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                </div>
+                <div class="stat-label">Total Books</div>
+                <div class="stat-value">@_totalBooks</div>
+                <div class="stat-bar-track">
+                    <div class="stat-bar-fill" style="width:70%;background:linear-gradient(90deg,#462C7D,#a78bfa);"></div>
+                </div>
+            </a>
+
+            <!-- Authors -->
+            <a href="/authors" class="stat-card" style="text-decoration:none;">
+                <div class="stat-card-glow" style="background:radial-gradient(circle, rgba(213,82,163,0.3) 0%, transparent 70%);"></div>
+                <div class="stat-icon-wrap" style="background:rgba(213,82,163,0.12);">
+                    <svg fill="none" stroke="#D552A3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                </div>
+                <div class="stat-label">Authors</div>
+                <div class="stat-value">@_totalAuthors</div>
+                <div class="stat-bar-track">
+                    <div class="stat-bar-fill" style="width:45%;background:linear-gradient(90deg,#831C91,#D552A3);"></div>
+                </div>
+            </a>
+
+            <!-- Active Borrows -->
+            <a href="/borrows" class="stat-card" style="text-decoration:none;">
+                <div class="stat-card-glow" style="background:radial-gradient(circle, rgba(255,112,191,0.25) 0%, transparent 70%);"></div>
+                <div class="stat-icon-wrap" style="background:rgba(255,112,191,0.1);">
+                    <svg fill="none" stroke="#FF70BF" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                </div>
+                <div class="stat-label">Active Borrows</div>
+                <div class="stat-value">@_activeBorrows</div>
+                <div class="stat-bar-track">
+                    <div class="stat-bar-fill" style="width:55%;background:linear-gradient(90deg,#D552A3,#FF70BF);"></div>
+                </div>
+            </a>
+
+            <!-- Overdue -->
+            <a href="/borrows" class="stat-card" style="text-decoration:none;">
+                <div class="stat-card-glow" style="background:radial-gradient(circle, rgba(251,146,60,0.2) 0%, transparent 70%);"></div>
+                <div class="stat-icon-wrap" style="background:rgba(251,146,60,0.1);">
+                    <svg fill="none" stroke="#fb923c" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div class="stat-label">Overdue Books</div>
+                <div class="stat-value">@_overdueBorrows</div>
+                <div class="stat-bar-track">
+                    <div class="stat-bar-fill"
+                         style="width:@(_overdueBorrows > 0 ? "80" : "5")%;background:linear-gradient(90deg,#b45309,#fb923c);"></div>
+                </div>
+            </a>
+
+        </div>
+
+        <!-- Recent Borrows -->
+        <div class="section-card">
+            <div class="section-header">
+                <span class="section-title">Recent Borrows</span>
+                <a href="/borrows" class="section-link">View all →</a>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Book</th>
+                            <th>Borrower</th>
+                            <th>Borrow Date</th>
+                            <th>Due Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!_recentBorrows.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="td-empty">
+                                    No borrows yet.&nbsp;
+                                    <a href="/borrows" style="color:#D552A3;">Create one →</a>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var b in _recentBorrows)
+                            {
+                                <tr>
+                                    <td class="td-title">@(b.Book?.Title ?? "—")</td>
+                                    <td class="td-muted">@(b.User?.FirstName ?? "—")</td>
+                                    <td class="td-muted">@b.BorrowDate.ToString("MMM dd, yyyy")</td>
+                                    <td class="td-muted">@b.DueDate.ToString("MMM dd, yyyy")</td>
+                                    <td>
+                                        <span class="status-badge" style="@GetStatusStyle(b.Status)">
+                                            @b.Status
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Available Books -->
+        <div class="section-card">
+            <div class="section-header">
+                <span class="section-title">Available Books</span>
+                <a href="/books" class="section-link">View all →</a>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Author</th>
+                            <th>Genre</th>
+                            <th>Available</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var book in _availableBooks)
+                        {
+                            <tr>
+                                <td class="td-title">@book.Title</td>
+                                <td class="td-muted">@book.Author?.FullName</td>
+                                <td class="td-muted">@(book.Genre ?? "—")</td>
+                                <td>
+                                    <span class="@(book.AvailableCopies > 0 ? "copies-ok" : "copies-out")">
+                                        @book.AvailableCopies / @book.TotalCopies
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool _loading = true;
+    private int _totalBooks, _totalAuthors, _activeBorrows, _overdueBorrows;
+    private List<Borrow> _recentBorrows = new();
+    private List<Book> _availableBooks = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var books = await BookService.GetAllWithAuthorAsync();
+            var authors = await AuthorService.GetAllAsync();
+            var borrows = await BorrowService.GetAllWithDetailsAsync();
+
+            _totalBooks = books.Count;
+            _totalAuthors = authors.Count;
+            _activeBorrows = borrows.Count(b => b.Status == BorrowStatus.Active);
+            _overdueBorrows = borrows.Count(b => b.Status == BorrowStatus.Overdue);
+            _recentBorrows = borrows.Take(5).ToList();
+            _availableBooks = books.Where(b => b.AvailableCopies > 0 && b.IsActive)
+                                   .Take(5).ToList();
+        }
+        finally { _loading = false; }
+    }
+
+    private static string GetStatusStyle(BorrowStatus status) => status switch
+    {
+        BorrowStatus.Active => "background:rgba(213,82,163,0.13);color:#FF70BF;border:1px solid rgba(213,82,163,0.3);",
+        BorrowStatus.Returned => "background:rgba(167,139,250,0.12);color:#a78bfa;border:1px solid rgba(167,139,250,0.25);",
+        BorrowStatus.Overdue => "background:rgba(251,146,60,0.1);color:#fb923c;border:1px solid rgba(251,146,60,0.25);",
+        _ => "background:rgba(107,114,128,0.1);color:#9ca3af;border:1px solid rgba(107,114,128,0.2);"
+    };
+}

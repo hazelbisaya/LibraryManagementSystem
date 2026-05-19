@@ -1,0 +1,43 @@
+﻿@if (IsVisible)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4"
+         style="background:rgba(4,2,18,.82);backdrop-filter:blur(2px);">
+        <div class="w-full max-w-sm rounded-xl border shadow-2xl p-6 text-center"
+             style="background:#0D0629;border-color:#2A1558;">
+            <div class="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4"
+                 style="background:rgba(213,82,163,.12);border:1px solid rgba(213,82,163,.3);">
+                <svg class="w-7 h-7" fill="none" stroke="#D552A3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            </div>
+            <h3 class="font-semibold text-base mb-2" style="color:#f3ecff;">@Title</h3>
+            <p class="text-sm mb-6" style="color:#8b7aac;">@Message</p>
+            <div class="flex gap-3">
+                <button @onclick="OnCancel"
+                        class="flex-1 py-2 rounded-md text-sm font-medium border"
+                        style="border-color:#2A1558;color:#8b7aac;background:transparent;cursor:pointer;transition:border-color .15s,color .15s;"
+                        onmouseover="this.style.borderColor='#462C7D';this.style.color='#e5d6f7';"
+                        onmouseout="this.style.borderColor='#2A1558';this.style.color='#8b7aac';">
+                    Cancel
+                </button>
+                <button @onclick="OnConfirm"
+                        class="flex-1 py-2 rounded-md text-sm font-semibold"
+                        style="background:linear-gradient(135deg,#831C91,#D552A3);color:#fff;border:none;cursor:pointer;transition:opacity .18s,transform .12s;"
+                        onmouseover="this.style.opacity='.88';this.style.transform='translateY(-1px)';"
+                        onmouseout="this.style.opacity='1';this.style.transform='translateY(0)';">
+                    @ConfirmText
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public string Title { get; set; } = "Confirm Delete";
+    [Parameter] public string Message { get; set; } = "This action cannot be undone.";
+    [Parameter] public string ConfirmText { get; set; } = "Delete";
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

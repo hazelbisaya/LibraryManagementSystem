@@ -1,0 +1,60 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>Library Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <HeadOutlet />
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: ui-sans-serif, system-ui, sans-serif;
+        }
+
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0A0222;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #462C7D;
+            border-radius: 4px;
+        }
+
+            ::-webkit-scrollbar-thumb:hover {
+                background: #D552A3;
+            }
+
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #e5d6f7;
+            -webkit-box-shadow: 0 0 0px 1000px #0D0629 inset;
+        }
+
+        .nav-link-active {
+            background: rgba(213,82,163,0.15) !important;
+            color: #FF70BF !important;
+            border-left: 3px solid #D552A3 !important;
+        }
+
+        select option {
+            background: #0D0629;
+            color: #e5d6f7;
+        }
+    </style>
+</head>
+<body>
+    <Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>
